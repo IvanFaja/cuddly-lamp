@@ -1,0 +1,39 @@
+{{define "base"}}
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+
+<head>
+    <meta charset="UTF-8">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{block "title" .}}App{{end}}</title>
+    
+    <style type="text/tailwindcss">
+        @layer components {
+            .card {
+                @apply bg-white py-8 px-6 shadow-xl rounded-2xl border border-slate-100 sm:px-10 max-w-md w-full mx-auto;
+            }
+            .form-input {
+                @apply w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition shadow-sm;
+            }
+            .btn-primary {
+                @apply w-full inline-flex justify-center items-center py-2.5 px-4 rounded-lg text-white bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold transition shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 cursor-pointer;
+            }
+            .btn-secondary {
+                @apply w-full inline-flex justify-center items-center py-2.5 px-4 rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-200 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 cursor-pointer;
+            }
+            .alert-error {
+                @apply bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-lg text-sm mb-6 flex items-start gap-3;
+            }
+        }
+    </style>
+</head>
+
+<body class="h-full flex items-center justify-center p-4">
+    <div class="max-w-md w-full">
+        {{block "content" .}}{{end}}
+    </div>
+</body>
+
+</html>
+{{end}}
