@@ -14,13 +14,6 @@ import (
 //go:embed templates
 var templateFS embed.FS
 
-type AuthCode struct {
-	Code        string
-	ClientID    string
-	RedirectURI string
-	Subject     string
-	ExpiresAt   time.Time
-}
 type TokenRequest struct {
 	GrantType    string `json:"grant_type"`
 	ClientID     string `json:"client_id"`
@@ -42,9 +35,11 @@ type AuthHandler struct {
 	loginView *template.Template
 	users     UserRepository
 	pass      PasswordHasher
+	codeStore AuthCodeStore
 }
 
-func NewAuthHandler(users UserRepository, pass PasswordHasher) *AuthHandler {
+func NewAuthHandler(users UserRepository, pass PasswordHasher, //codeStore AuthCodeStore
+) *AuthHandler {
 
 	base, err := template.ParseFS(templateFS, "templates/base.html")
 	if err != nil {
@@ -112,18 +107,17 @@ func (s *AuthHandler) handleAuthorizePost(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Generate a secure random authorization code
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	code := hex.EncodeToString(b)
 
-	// s.codes[code] = AuthCode{
-	// 	Code:        code,
-	// 	ClientID:    clientID,
-	// 	RedirectURI: redirectURI,
-	// 	Subject:     "user|alice-12345",
-	// 	ExpiresAt:   time.Now().Add(5 * time.Minute),
-	// }
+	s.codeStore.add(code, AuthCode{
+		Code:        code,
+		ClientID:    clientID,
+		RedirectURI: redirectURI,
+		Subject:     "user|alice-12345",
+		ExpiresAt:   time.Now().Add(5 * time.Minute),
+	})
 
 	// Redirect back to client callback
 	redirectURL, err := url.Parse(redirectURI)
@@ -145,24 +139,16 @@ func (s *AuthHandler) handleAuthorizePost(w http.ResponseWriter, r *http.Request
 // POST /oauth/token: Issues tokens for client_credentials, password, and authorization_code
 func (s *AuthHandler) handleToken(w http.ResponseWriter, r *http.Request) {
 	// var req TokenRequest
-
-	// if r.Header.Get("Content-Type") == "application/json" {
+	// contentType := r.Header.Get("Content-Type")
+	// switch strings.ToLower(contentType) {
+	// case "application/json":
 	// 	if err := json.UnmarshalRead(r.Body, &req); err != nil {
-	// 		http.Error(w, `{"error":"invalid_request"}`, http.StatusBadRequest)
+	// 		engine.WriteJSONError(w, "Invalid Request", http.StatusBadRequest, err)
 	// 		return
 	// 	}
-	// } else {
-	// 	_ = r.ParseForm()
-	// 	req = TokenRequest{
-	// 		GrantType:    r.FormValue("grant_type"),
-	// 		ClientID:     r.FormValue("client_id"),
-	// 		ClientSecret: r.FormValue("client_secret"),
-	// 		Username:     r.FormValue("username"),
-	// 		Password:     r.FormValue("password"),
-	// 		Code:         r.FormValue("code"),
-	// 		RedirectURI:  r.FormValue("redirect_uri"),
-	// 		Audience:     r.FormValue("audience"),
-	// 	}
+	// default:
+	// 	engine.WriteJSONError(w, "Content Type not supported", http.StatusBadRequest, fmt.Errorf("%s not supported ", contentType))
+	// 	return
 	// }
 
 	// var subject string
@@ -174,22 +160,22 @@ func (s *AuthHandler) handleToken(w http.ResponseWriter, r *http.Request) {
 	// 		return
 	// 	}
 
-	// s.mu.Lock()
-	// authCode, exists := s.codes[req.Code]
-	// if exists {
-	// 	// Codes are single-use: delete immediately
-	// 	delete(s.codes, req.Code)
-	// }
-	// s.mu.Unlock()
+	// 	s.mu.Lock()
+	// 	authCode, exists := s.codes[req.Code]
+	// 	if exists {
+	// 		// Codes are single-use: delete immediately
+	// 		delete(s.codes, req.Code)
+	// 	}
+	// 	s.mu.Unlock()
 
-	// if !exists || time.Now().After(authCode.ExpiresAt) {
-	// 	http.Error(w, `{"error":"invalid_grant","error_description":"Code expired or invalid"}`, http.StatusBadRequest)
-	// 	return
-	// }
-	// if authCode.RedirectURI != req.RedirectURI {
-	// 	http.Error(w, `{"error":"invalid_grant","error_description":"redirect_uri mismatch"}`, http.StatusBadRequest)
-	// 	return
-	// }
+	// 	if !exists || time.Now().After(authCode.ExpiresAt) {
+	// 		http.Error(w, `{"error":"invalid_grant","error_description":"Code expired or invalid"}`, http.StatusBadRequest)
+	// 		return
+	// 	}
+	// 	if authCode.RedirectURI != req.RedirectURI {
+	// 		http.Error(w, `{"error":"invalid_grant","error_description":"redirect_uri mismatch"}`, http.StatusBadRequest)
+	// 		return
+	// 	}
 
 	// 	// subject = authCode.Subject
 
