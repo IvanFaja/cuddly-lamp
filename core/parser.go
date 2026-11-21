@@ -70,27 +70,22 @@ type RequestDefinition struct {
 	Url       string
 	Headers   map[string]string
 	writer    *bufio.Writer
-	memBuffer bytes.Buffer
+	memBuffer *bytes.Buffer
 }
 
 func (p RequestDefinition) Sink() *bufio.Reader {
-	reader := bufio.NewReader(&p.memBuffer)
+	reader := bufio.NewReader(p.memBuffer)
 	return reader
 }
 
 func (r RequestDefinition) Clone() RequestDefinition {
-	clone := RequestDefinition{
-		Title:  r.Title,
-		Method: r.Method,
-		Url:    r.Url,
-	}
+	clone := NewRequestDefinition(r.Title, r.Method, r.Url)
 	if r.Headers != nil {
 		clone.Headers = maps.Clone(r.Headers)
 	}
-	clone.memBuffer.Write(r.memBuffer.Bytes())
-	if r.writer != nil {
-		clone.writer = bufio.NewWriter(&clone.memBuffer)
-	}
+	r.writer.Flush()
+	reader := bufio.NewReader(r.memBuffer)
+	clone.writer.ReadFrom(reader)
 	return clone
 }
 func (p RequestDefinition) Flush() error {
@@ -100,7 +95,7 @@ func (p RequestDefinition) Flush() error {
 func NewRequestDefinition(title string, method string, url string) RequestDefinition {
 	var memBuffer bytes.Buffer
 	writer := bufio.NewWriter(&memBuffer)
-	data := RequestDefinition{Title: title, Method: method, Url: url, Headers: make(map[string]string), writer: writer, memBuffer: memBuffer}
+	data := RequestDefinition{Title: title, Method: method, Url: url, Headers: make(map[string]string), writer: writer, memBuffer: &memBuffer}
 	return data
 }
 
@@ -115,6 +110,7 @@ func (p *CoreParser) Data() RequestDefinition {
 
 func (p *CoreParser) Next(line string) (Parser, error) {
 	line = strings.TrimSpace(line)
+
 	switch p.currentState {
 	case StateFindComment:
 		return p.CommentsNext(line)
@@ -133,7 +129,7 @@ func (p *CoreParser) Next(line string) (Parser, error) {
 
 func (p *CoreParser) IsCommandComplete(dataEnd bool) bool {
 	if dataEnd {
-		return p.currentState == StateFindBody || (p.prevState == StateFindUrl && p.currentState == StateFindComment)
+		return len(p.data.Method) != 0 && len(p.data.Url) != 0
 	}
 	return p.currentState == StateDone
 }
@@ -190,7 +186,6 @@ func (p *CoreParser) CommentsNext(line string) (Parser, error) {
 	if len(line) == 0 {
 		return p, nil
 	}
-
 	if len(line) > 2 && "###" == line[:3] {
 		p.prevState, p.currentState = p.currentState, StateFindStart
 		return p.Next(line)
@@ -206,7 +201,6 @@ func (p *CoreParser) CommentsNext(line string) (Parser, error) {
 		p.prevState, p.currentState = p.currentState, StateFindHeaders
 		return p.Next(line)
 	case StateFindHeaders:
-
 		p.prevState, p.currentState = p.currentState, StateFindHeaders
 		return p.Next(line)
 	}
@@ -218,6 +212,9 @@ func (p *CoreParser) HeadersNext(line string) (Parser, error) {
 		p.prevState, p.currentState = p.currentState, StateFindBody
 		return p, nil
 	}
+	if len(line) > 0 && "#" == line[:1] {
+		return p, nil
+	}
 
 	if slices.Contains([]State{StateFindComment, StateFindUrl, StateFindHeaders}, p.prevState) == false {
 		return p, fmt.Errorf("Unexpected Line")
@@ -227,7 +224,6 @@ func (p *CoreParser) HeadersNext(line string) (Parser, error) {
 		return p, fmt.Errorf("Expected Header declaration")
 	}
 	p.data.Headers[strings.TrimSpace(name)] = strings.TrimSpace(value)
-	p.prevState, p.currentState = p.currentState, StateFindHeaders
 	return p, nil
 
 }

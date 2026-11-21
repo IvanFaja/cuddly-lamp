@@ -41,7 +41,7 @@ func TestParseSingleRequest(t *testing.T) {
 		input string
 		want  Result
 	}{
-		{name: "simple definitions",
+		{name: "simple GET",
 			input: `
 		### Dummy GET
 		GET http://home/index.html
@@ -53,16 +53,73 @@ func TestParseSingleRequest(t *testing.T) {
 				Body:    []byte{},
 			},
 		},
+		{name: "simple POST with headers",
+			input: `
+		### Dummy POST
+		POST http://home/index.html
+		Content-Type: application/json
+
+	{
+		"message":"hello!"
+	}
+		`,
+			want: Result{Title: "Dummy POST",
+				Method:  "POST",
+				Url:     "http://home/index.html",
+				Headers: map[string]string{"Content-Type": "application/json"},
+				Body:    []byte("{\"message\":\"hello!\"}"),
+			},
+		},
+		{name: "simple PUT with headers and comments",
+			input: `
+		### Dummy PUT
+		# this is a comment
+		PUT http://home/index.html
+		Content-Type: application/json
+		Authorization: password_token
+
+	{
+		"message":"hello!"
+	}
+		`,
+			want: Result{Title: "Dummy PUT",
+				Method: "PUT",
+				Url:    "http://home/index.html",
+				Headers: map[string]string{
+					"Content-Type":  "application/json",
+					"Authorization": "password_token",
+				},
+				Body: []byte("{\"message\":\"hello!\"}"),
+			},
+		},
+		{name: "POST with no body and many comments",
+			input: `
+		### No body POST
+# comment 1
+		POST http://home/index.html
+# comment 2
+		Authorization: password_token
+# comment 3
+# comment 4
+
+		`,
+			want: Result{Title: "No body POST",
+				Method:  "POST",
+				Url:     "http://home/index.html",
+				Headers: map[string]string{"Authorization": "password_token"},
+				Body:    []byte(""),
+			},
+		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			scanner := core.NewScanner()
 			lines := strings.Split(test.input, "\n")
-			for _, line := range lines {
+			for n, line := range lines {
 				scanner, err := scanner.Next(line)
-				require.NoError(t, err)
-				require.False(t, scanner.IsCommandComplete(false))
+				require.NoErrorf(t, err, "line: %d", n)
+				require.Falsef(t, scanner.IsCommandComplete(false), "line: %d", n)
 
 			}
 			require.True(t, scanner.IsCommandComplete(true))
