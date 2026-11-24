@@ -1,10 +1,6 @@
 package core_test
 
 import (
-	"bytes"
-	"io"
-	"maps"
-	"strings"
 	"testing"
 
 	core "github.com/IvanFaja/cuddly-lamp"
@@ -20,19 +16,17 @@ type Result struct {
 	Body    []byte
 }
 
-func (p Result) Equal(b core.RequestDefinition) bool {
-	if p.Title != b.Title || p.Method != b.Method || p.Url != b.Url || !maps.Equal(p.Headers, b.Headers) {
-		return false
-	}
-	b.Flush()
-	body, _ := io.ReadAll(b.Sink())
-	return bytes.Equal(body, p.Body)
+func Value(b core.RequestDefinition) Result {
+	body := b.Body()
+	return Result{Title: b.Title, Method: b.Method, Url: b.Url, Headers: b.Headers, Body: body}
 }
 
-func Value(b core.RequestDefinition) Result {
-	b.Flush()
-	body, _ := io.ReadAll(b.Sink())
-	return Result{Title: b.Title, Method: b.Method, Url: b.Url, Headers: b.Headers, Body: body}
+func Map[T any, U any](input []T, transform func(T) U) []U {
+	result := make([]U, len(input))
+	for i, v := range input {
+		result[i] = transform(v)
+	}
+	return result
 }
 
 func TestParseSingleRequest(t *testing.T) {
@@ -115,15 +109,99 @@ func TestParseSingleRequest(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			scanner := core.NewScanner()
-			lines := strings.Split(test.input, "\n")
-			for n, line := range lines {
-				scanner, err := scanner.Next(line)
-				require.NoErrorf(t, err, "line: %d", n)
-				require.Falsef(t, scanner.IsCommandComplete(false), "line: %d", n)
-
-			}
-			require.True(t, scanner.IsCommandComplete(true))
-			assert.EqualValues(t, test.want, Value(scanner.Data()))
+			lines := test.input
+			result, err := scanner.Load(lines)
+			require.NoError(t, err)
+			assert.Len(t, result, 1)
+			assert.EqualValues(t, test.want, Value(result[0]))
 		})
 	}
+}
+
+func TestParseMultipleRequestData(t *testing.T) {
+	input := `
+### PUT0
+# this is a comment
+PUT http://home/index.html
+Content-Type: application/json
+Authorization: password_token
+
+{
+	"message":"hello!"
+}
+
+# some empty lines
+
+### GET0
+# this is a comment
+GET http://home/index.html
+Authorization: password_token
+
+### GET1
+# this is a comment
+GET http://home/v1
+Authorization: password_token
+
+### POST0
+# this is a comment
+POST http://home/v1
+# another comment
+Content-Type: application/json
+# more comments
+Authorization: password_token
+# comment hi
+
+{
+	
+	"message":"hello!"
+
+}
+# comment hi
+# comment hi
+# comment hi
+# comment hi
+
+
+`
+	expected_data := []Result{
+		{Title: "PUT0",
+			Method: "PUT",
+			Url:    "http://home/index.html",
+			Headers: map[string]string{
+				"Content-Type":  "application/json",
+				"Authorization": "password_token",
+			},
+			Body: []byte("{\"message\":\"hello!\"}"),
+		},
+		{Title: "GET0",
+			Method: "GET",
+			Url:    "http://home/index.html",
+			Headers: map[string]string{
+				"Authorization": "password_token",
+			},
+			Body: []byte(""),
+		},
+		{Title: "GET1",
+			Method: "GET",
+			Url:    "http://home/v1",
+			Headers: map[string]string{
+				"Authorization": "password_token",
+			},
+			Body: []byte(""),
+		},
+		{Title: "POST0",
+			Method: "POST",
+			Url:    "http://home/v1",
+			Headers: map[string]string{
+				"Content-Type":  "application/json",
+				"Authorization": "password_token",
+			},
+			Body: []byte("{\"message\":\"hello!\"}"),
+		},
+	}
+	scanner := core.NewScanner()
+
+	result, err := scanner.Load(input)
+	require.NoError(t, err)
+	require.ElementsMatch(t, expected_data, Map(result, Value))
 }

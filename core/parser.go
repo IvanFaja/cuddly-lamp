@@ -3,6 +3,7 @@ package core
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -39,17 +40,10 @@ type Executor interface {
 	Run(params map[string]string) (string, error)
 }
 
-type Parser interface {
-	Next(line string) (Parser, error)
-	IsCommandComplete(dataEnd bool) bool
-	Build() Executor
-}
-
 type State int
 
 const (
-	StateFindComment State = iota // 0
-	StateFindStart
+	StateFindStartToken State = iota // 0
 	StateFindUrl
 	StateFindHeaders
 	StateFindBody
@@ -62,6 +56,7 @@ type CoreParser struct {
 	currentState State
 	prevState    State
 	data         RequestDefinition
+	buffer       []RequestDefinition
 }
 
 type RequestDefinition struct {
@@ -69,13 +64,24 @@ type RequestDefinition struct {
 	Method    string
 	Url       string
 	Headers   map[string]string
-	writer    *bufio.Writer
 	memBuffer *bytes.Buffer
 }
 
-func (p RequestDefinition) Sink() *bufio.Reader {
-	reader := bufio.NewReader(p.memBuffer)
-	return reader
+func (p RequestDefinition) Body() []byte {
+	temp := p.memBuffer.Bytes()
+	if temp != nil {
+		return temp
+	}
+	return []byte{}
+}
+
+func (p RequestDefinition) Write(data []byte) error {
+	p.memBuffer.Write(data)
+	return nil
+}
+
+func (p RequestDefinition) Reset() {
+	p.memBuffer.Reset()
 }
 
 func (r RequestDefinition) Clone() RequestDefinition {
@@ -83,73 +89,93 @@ func (r RequestDefinition) Clone() RequestDefinition {
 	if r.Headers != nil {
 		clone.Headers = maps.Clone(r.Headers)
 	}
-	r.writer.Flush()
-	reader := bufio.NewReader(r.memBuffer)
-	clone.writer.ReadFrom(reader)
+	clone.memBuffer.Write(r.memBuffer.Bytes())
+	r.memBuffer.Reset()
 	return clone
-}
-func (p RequestDefinition) Flush() error {
-	return p.writer.Flush()
 }
 
 func NewRequestDefinition(title string, method string, url string) RequestDefinition {
 	var memBuffer bytes.Buffer
-	writer := bufio.NewWriter(&memBuffer)
-	data := RequestDefinition{Title: title, Method: method, Url: url, Headers: make(map[string]string), writer: writer, memBuffer: &memBuffer}
+	data := RequestDefinition{Title: title, Method: method, Url: url, Headers: make(map[string]string), memBuffer: &memBuffer}
 	return data
 }
 
 func NewScanner() *CoreParser {
 	data := NewRequestDefinition("", "", "")
-	return &CoreParser{data: data, currentState: StateFindComment, prevState: StateFindComment}
+	buffer := make([]RequestDefinition, 0, 10)
+	return &CoreParser{data: data, buffer: buffer}
 }
 
 func (p *CoreParser) Data() RequestDefinition {
 	return p.data.Clone()
 }
 
-func (p *CoreParser) Next(line string) (Parser, error) {
+func (p *CoreParser) Feed(line string) error {
 	line = strings.TrimSpace(line)
 
 	switch p.currentState {
-	case StateFindComment:
-		return p.CommentsNext(line)
-	case StateFindStart:
-		return p.TitleNext(line)
+	case StateDone:
+		return p.BuildRequest(line)
+	case StateFindStartToken:
+		return p.RemoveEmptyLines(p.RemoveComments(p.ParseTitle))(line)
 	case StateFindUrl:
-		return p.MethodNext(line)
+		return p.RemoveEmptyLines(p.RemoveComments(p.ParseUrl))(line)
 	case StateFindBody:
-		return p.BodyNext(line)
+		return p.RemoveEmptyLines(p.RemoveComments(p.ParseBody))(line)
 	case StateFindHeaders:
-		return p.HeadersNext(line)
+		return p.RemoveComments(p.ParseHeaders)(line)
 
 	}
-	return p, fmt.Errorf("Unexpected token")
+	return fmt.Errorf("Unexpected token")
 }
 
-func (p *CoreParser) IsCommandComplete(dataEnd bool) bool {
-	if dataEnd {
+func (p *CoreParser) IsCommandComplete(moreData bool) bool {
+	if !moreData {
 		return len(p.data.Method) != 0 && len(p.data.Url) != 0
 	}
-	return p.currentState == StateDone
-}
-func (p *CoreParser) Build() Executor {
-	return nil
+	return p.currentState == StateDone || p.prevState == StateDone
 }
 
-func (p *CoreParser) TitleNext(line string) (Parser, error) {
+func (p *CoreParser) Reset() {
+	p.data.Title = ""
+	p.data.Method = ""
+	p.data.Url = ""
+	clear(p.data.Headers)
+	p.data.Reset()
+
+}
+
+func (p *CoreParser) RemoveComments(callback func(string) error) func(string) error {
+	bounded := func(line string) error {
+		if len(line) > 0 && "#" == line[:1] && len(line) > 2 && "###" != line[:3] {
+			return nil
+		}
+		return callback(line)
+	}
+	return bounded
+}
+func (p *CoreParser) RemoveEmptyLines(callback func(string) error) func(string) error {
+	return func(line string) error {
+		if len(line) == 0 {
+			return nil
+		}
+		return callback(line)
+	}
+}
+func (p *CoreParser) ParseTitle(line string) error {
 	if "###" == line[:3] {
 		p.data = NewRequestDefinition("", "", "")
 		p.data.Title = strings.TrimSpace(line[3:])
-		p.prevState, p.currentState = p.currentState, StateFindComment
-		return p, nil
+		p.prevState, p.currentState = p.currentState, StateFindUrl
+		return nil
 	}
-	return nil, fmt.Errorf("No request definition found")
+
+	return fmt.Errorf("Expected ### token ")
 }
 
-func (p *CoreParser) MethodNext(line string) (Parser, error) {
+func (p *CoreParser) ParseUrl(line string) error {
 	fields := strings.Fields(line)
-
+	p.prevState, p.currentState = p.currentState, StateFindUrl
 	if len(fields) > 0 {
 		method := fields[0]
 		switch method {
@@ -163,106 +189,81 @@ func (p *CoreParser) MethodNext(line string) (Parser, error) {
 			http.MethodOptions,
 			http.MethodTrace:
 			if len(fields) < 2 {
-				return nil, fmt.Errorf("Expected url definition at %d", len(method))
+				return fmt.Errorf("Expected url definition at %d", len(method))
 			}
 			match := requestLineRe.FindStringSubmatch(fields[1])
 			if match == nil {
-				return nil, fmt.Errorf("Unexpected character at %d", len(method))
+				return fmt.Errorf("Unexpected character at %d", len(method))
 			}
 			urlIdx := requestLineRe.SubexpIndex("url")
 			p.data.Method = method
 			p.data.Url = match[urlIdx]
-			p.prevState, p.currentState = p.currentState, StateFindComment
-			return p, nil
+			p.prevState, p.currentState = p.currentState, StateFindHeaders
+			return nil
 		default:
-			p.prevState, p.currentState = p.currentState, StateFindComment
-			return p.Next(line)
+			return fmt.Errorf("Invalid Method: %s", method)
 		}
+
 	}
-	return nil, fmt.Errorf("No request definition found")
+
+	return fmt.Errorf("No request definition found")
 }
 
-func (p *CoreParser) CommentsNext(line string) (Parser, error) {
-	if len(line) == 0 {
-		return p, nil
-	}
-	if len(line) > 2 && "###" == line[:3] {
-		p.prevState, p.currentState = p.currentState, StateFindStart
-		return p.Next(line)
-	}
+func (p *CoreParser) FindComments(line string) error {
 	if len(line) > 0 && "#" == line[:1] {
-		return p, nil
+		return nil
 	}
-	switch p.prevState {
-	case StateFindStart:
-		p.prevState, p.currentState = p.currentState, StateFindUrl
-		return p.Next(line)
-	case StateFindUrl:
-		p.prevState, p.currentState = p.currentState, StateFindHeaders
-		return p.Next(line)
-	case StateFindHeaders:
-		p.prevState, p.currentState = p.currentState, StateFindHeaders
-		return p.Next(line)
-	}
-	return p, fmt.Errorf("Unexpected Line")
+	p.prevState, p.currentState = p.currentState, p.prevState
+	return nil
+
 }
 
-func (p *CoreParser) HeadersNext(line string) (Parser, error) {
+func (p *CoreParser) EmptyLine(line string) bool {
+	return len(strings.TrimSpace(line)) == 0
+}
+
+func (p *CoreParser) BuildRequest(line string) error {
+	p.buffer = append(p.buffer, p.Data())
+	p.Reset()
+	p.prevState, p.currentState = p.currentState, StateFindStartToken
+	return p.Feed(line)
+}
+
+func (p *CoreParser) ParseHeaders(line string) error {
 	if len(line) == 0 {
 		p.prevState, p.currentState = p.currentState, StateFindBody
-		return p, nil
+		return nil
 	}
-	if len(line) > 0 && "#" == line[:1] {
-		return p, nil
-	}
-
-	if slices.Contains([]State{StateFindComment, StateFindUrl, StateFindHeaders}, p.prevState) == false {
-		return p, fmt.Errorf("Unexpected Line")
+	if slices.Contains([]State{StateFindUrl, StateFindHeaders}, p.prevState) == false {
+		return fmt.Errorf("Unexpected Line")
 	}
 	name, value, found := strings.Cut(line, ":")
 	if !found {
-		return p, fmt.Errorf("Expected Header declaration")
+		return fmt.Errorf("Expected Header declaration")
 	}
 	p.data.Headers[strings.TrimSpace(name)] = strings.TrimSpace(value)
-	return p, nil
+	return nil
 
 }
 
-func (p *CoreParser) BodyNext(line string) (Parser, error) {
+func (p *CoreParser) ParseBody(line string) error {
 	if len(line) > 2 && "###" == line[:3] {
 		p.prevState, p.currentState = p.currentState, StateDone
+		return p.Feed(line)
 	}
-	p.data.writer.Write([]byte(line))
-	return p, nil
+	p.data.Write([]byte(line))
+	return nil
 }
-
-type BufferedScanner struct {
-	parser Parser
-}
-
-func NewBufferedScanner() *BufferedScanner {
-	return &BufferedScanner{parser: NewScanner()}
-}
-
-func (p *BufferedScanner) ReadAll(in *bufio.Reader) ([]Executor, error) {
-	scanner := bufio.NewScanner(in)
-	executorList := make([]Executor, 100)
-	parser, err := p.parser.Next("")
-	if err != nil {
-		log.Fatal("parser initialization failed", err)
-	}
-	for scanner.Scan() {
-		line := scanner.Text()
-		if parser, err = parser.Next(line); err != nil {
-			if parser.IsCommandComplete(false) {
-				executorList = append(executorList, parser.Build())
-			}
+func (p *CoreParser) Load(lines string) ([]RequestDefinition, error) {
+	for n, line := range strings.Split(strings.ReplaceAll(lines, "\r\n", "\n"), "\n") {
+		if err := p.Feed(line); err != nil {
+			return nil, errors.Join(fmt.Errorf("Error at line %d:", n), err)
 		}
-
 	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, err
+	if p.IsCommandComplete(false) {
+		p.buffer = append(p.buffer, p.Data())
 	}
-	return executorList, nil
+	temp := p.buffer
+	p.buffer = make([]RequestDefinition, 0, 10)
+	return temp, nil
 }
