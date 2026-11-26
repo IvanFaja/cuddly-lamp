@@ -52,6 +52,7 @@ func main() {
 				log.Print("error on file {}: {}", f, err)
 			} else {
 				items = append(items, req...)
+
 			}
 		} else {
 			log.Fatal("error on file ", f, err)
@@ -63,7 +64,10 @@ func main() {
 	}
 	var client = &http.Client{}
 	m := view.NewModel(viewItems, func(id int) view.Response {
-		r, err := core.Execute(items[id], client, 30*time.Second)
+		r, err := core.ExecuteWithProps(items[id], client, 30*time.Second, func(name string) (string, bool) {
+			value, ok := scanner.Variables[name]
+			return value, ok
+		})
 		if err != nil {
 			return view.Response{Err: err}
 		}

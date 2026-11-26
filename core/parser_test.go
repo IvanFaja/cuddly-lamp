@@ -120,6 +120,7 @@ func TestParseSingleRequest(t *testing.T) {
 
 func TestParseMultipleRequestData(t *testing.T) {
 	input := `
+@server=http://localhost?a=5
 ### PUT0
 # this is a comment
 PUT http://home/index.html
@@ -204,4 +205,5 @@ Authorization: password_token
 	result, err := scanner.Load(input)
 	require.NoError(t, err)
 	require.ElementsMatch(t, expected_data, Map(result, Value))
+	require.EqualValues(t, scanner.Variables, map[string]string{"server": "http://localhost?a=5"})
 }

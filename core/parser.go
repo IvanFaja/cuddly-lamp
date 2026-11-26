@@ -51,10 +51,10 @@ const (
 )
 
 type CoreParser struct {
-	complete     bool
 	currentError error
 	currentState State
 	prevState    State
+	Variables    map[string]string
 	data         RequestDefinition
 	buffer       []RequestDefinition
 }
@@ -103,7 +103,7 @@ func NewRequestDefinition(title string, method string, url string) RequestDefini
 func NewScanner() *CoreParser {
 	data := NewRequestDefinition("", "", "")
 	buffer := make([]RequestDefinition, 0, 10)
-	return &CoreParser{data: data, buffer: buffer}
+	return &CoreParser{data: data, buffer: buffer, Variables: map[string]string{}}
 }
 
 func (p *CoreParser) Data() RequestDefinition {
@@ -117,7 +117,7 @@ func (p *CoreParser) Feed(line string) error {
 	case StateDone:
 		return p.BuildRequest(line)
 	case StateFindStartToken:
-		return p.RemoveEmptyLines(p.RemoveComments(p.ParseTitle))(line)
+		return p.RemoveEmptyLines(p.LoadVariables(p.RemoveComments(p.ParseTitle)))(line)
 	case StateFindUrl:
 		return p.RemoveEmptyLines(p.RemoveComments(p.ParseUrl))(line)
 	case StateFindBody:
@@ -157,6 +157,19 @@ func (p *CoreParser) RemoveComments(callback func(string) error) func(string) er
 func (p *CoreParser) RemoveEmptyLines(callback func(string) error) func(string) error {
 	return func(line string) error {
 		if len(line) == 0 {
+			return nil
+		}
+		return callback(line)
+	}
+}
+func (p *CoreParser) LoadVariables(callback func(string) error) func(string) error {
+	return func(line string) error {
+		if len(line) > 0 && line[:1] == "@" {
+			name, value, found := strings.Cut(line[1:], "=")
+			if !found {
+				return fmt.Errorf("Expected Variable definition")
+			}
+			p.Variables[strings.TrimSpace(name)] = strings.TrimSpace(value)
 			return nil
 		}
 		return callback(line)
