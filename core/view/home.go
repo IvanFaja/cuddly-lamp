@@ -100,19 +100,22 @@ type Response struct {
 	Data    []byte
 	Err     error
 }
+type Flow struct {
+	Req Request
+	Res Response
+}
 
 type responseMsg struct {
 	Id       int
 	response Response
 }
 
-type Flow struct {
-	Req Request
-	Res Response
-}
-
 type panelBar struct {
 	topBar string
+}
+
+func (f Flow) OK() bool {
+	return f.Res.Err == nil && f.Res.Status >= 200 && f.Res.Status < 300
 }
 
 func makePanelBar(title string, focused bool, loading bool, sp spinner.Model, vp viewport.Model, width int) panelBar {

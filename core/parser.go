@@ -142,6 +142,8 @@ func (p *CoreParser) Reset() {
 	p.data.Url = ""
 	clear(p.data.Headers)
 	p.data.Reset()
+	p.currentState = 0
+	p.prevState = 0
 
 }
 
