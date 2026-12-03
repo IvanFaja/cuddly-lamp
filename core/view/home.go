@@ -53,7 +53,7 @@ func NewGlobalKeyMap() GlobalKeyMap {
 		),
 		Navigate: key.NewBinding(
 			key.WithKeys("up", "down", "k", "j"),
-			key.WithHelp("↑/↓", "scroll / move"),
+			key.WithHelp("↑/↓", "scroll"),
 		),
 		Help: key.NewBinding(
 			key.WithKeys("?"),
@@ -68,7 +68,7 @@ func NewGlobalKeyMap() GlobalKeyMap {
 
 // ShortHelp returns bindings shown in the single-line global footer bar.
 func (k GlobalKeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.NextPane, k.PrevPane, k.Execute, k.Navigate, k.Help, k.Quit}
+	return []key.Binding{k.NextPane, k.Execute, k.Navigate, k.Help, k.Quit}
 }
 
 // FullHelp returns columns of bindings shown when the user presses '?'.
@@ -78,6 +78,41 @@ func (k GlobalKeyMap) FullHelp() [][]key.Binding {
 		{k.Execute, k.Navigate},
 		{k.Help, k.Quit},
 	}
+}
+
+// expandedHelpKeyMap combines global commands with all list.Model commands.
+type expandedHelpKeyMap struct {
+	global GlobalKeyMap
+	list   list.KeyMap
+}
+
+func (e expandedHelpKeyMap) ShortHelp() []key.Binding {
+	return e.global.ShortHelp()
+}
+
+func (e expandedHelpKeyMap) FullHelp() [][]key.Binding {
+	cols := make([][]key.Binding, 0, len(e.global.FullHelp())+3)
+	cols = append(cols, e.global.FullHelp()...)
+
+	listColumns := [][]key.Binding{
+		{e.list.CursorUp, e.list.CursorDown, e.list.GoToStart, e.list.GoToEnd},
+		{e.list.PrevPage, e.list.NextPage, e.list.Filter, e.list.ClearFilter},
+		{e.list.AcceptWhileFiltering, e.list.CancelWhileFiltering},
+	}
+
+	for _, col := range listColumns {
+		var enabled []key.Binding
+		for _, b := range col {
+			if b.Enabled() {
+				enabled = append(enabled, b)
+			}
+		}
+		if len(enabled) > 0 {
+			cols = append(cols, enabled)
+		}
+	}
+
+	return cols
 }
 
 var docStyle = lipgloss.NewStyle().Margin(1, 2)
@@ -266,8 +301,18 @@ func NewModel(data []Flow, executor Executor) model {
 	}
 }
 
+func (m model) activeHelpKeyMap() help.KeyMap {
+	if m.help.ShowAll {
+		return expandedHelpKeyMap{
+			global: m.keys,
+			list:   m.requestList.KeyMap,
+		}
+	}
+	return m.keys
+}
+
 func (m *model) currentHelpHeight() int {
-	rendered := m.help.View(m.keys)
+	rendered := m.help.View(m.activeHelpKeyMap())
 	return max(1, lipgloss.Height(rendered))
 }
 
@@ -313,8 +358,8 @@ func formatBody(raw []byte) string {
 	}
 	return renderHighlighted(prettyJSON.String(), "json")
 }
-func renderHighlighted(payload, lang string) string {
 
+func renderHighlighted(payload, lang string) string {
 	markdownBlock := fmt.Sprintf("```%s\n%s\n```", lang, payload)
 
 	out, err := glamour.Render(markdownBlock, "dark")
@@ -453,7 +498,6 @@ func (m model) View() tea.View {
 		listTitlePrefix = "▸ "
 	}
 	m.requestList.Title = listTitlePrefix + "Requests"
-
 	listContent := lipgloss.NewStyle().
 		Width(l.listWidth).
 		MaxWidth(l.listWidth).
@@ -463,7 +507,7 @@ func (m model) View() tea.View {
 	bodyBar := makePanelBar("Response Body", m.focus == focusBody, m.loading, m.spinner, m.responseBodyView, l.panelWidth)
 
 	divider := strings.Repeat("─", l.menuWidth)
-	helpContent := globalMenuStyle.Render(m.help.View(m.keys))
+	helpContent := globalMenuStyle.Render(m.help.View(m.activeHelpKeyMap()))
 	globalMenu := lipgloss.JoinVertical(lipgloss.Left, divider, helpContent)
 
 	layers := []*lipgloss.Layer{

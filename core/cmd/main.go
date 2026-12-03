@@ -56,7 +56,6 @@ func main() {
 		}
 		return nil
 	})
-	fmt.Println(files)
 	scanner := core.NewScanner()
 	var items []core.RequestDefinition
 	for _, f := range files {
