@@ -102,5 +102,11 @@ func TestRequestExecution(t *testing.T) {
 	require.Equal(t, result.Status, 200)
 	b, err := buildDummyResponse("/v1/user/1", "GET", []byte{})
 	require.NoError(t, err)
-	require.EqualValues(t, result.Data, b)
+	var body, expected_body map[string]any
+
+	err = json.Unmarshal(result.Data, &body)
+	require.NoError(t, err)
+	err = json.Unmarshal(b, &expected_body)
+	require.NoError(t, err)
+	require.Equal(t, body, expected_body)
 }
