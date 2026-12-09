@@ -21,10 +21,10 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: go.work
 
       - name: Run unit tests
-        run: go test -v -race -cover ./...
+        run: go test -v -race -cover ./core/
 
   build:
     name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
@@ -54,7 +54,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: go.work
 
       - name: Build binary
         env:
