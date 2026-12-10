@@ -1,0 +1,21 @@
+#@server =http://localhost:8081
+### login
+POST {{server}}/api/v1/login
+
+Content-Type: asdasd
+
+{
+    "msg":"l1"
+}
+
+
+### login
+
+
+
+GET {{server}}/api/v1/authorize?client_id=web-app&response_type=code&redirect_uri=http://localhost:8080/callback&state=xyz987
+Content-Type: application/json
+
+
+### mock api
+GET https://jsonplaceholder.typicode.com/comments

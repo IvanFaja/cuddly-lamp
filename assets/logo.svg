@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2f6672" />
+      <stop offset="100%" stop-color="#193341" />
+    </linearGradient>
+
+    
+    <linearGradient id="lampGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffe794" />
+      <stop offset="55%" stop-color="#ffbf69" />
+      <stop offset="100%" stop-color="#f49752" />
+    </linearGradient>
+
+    
+    <linearGradient id="baseGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6cc2bd" />
+      <stop offset="100%" stop-color="#3c8d8e" />
+    </linearGradient>
+
+    
+    <radialGradient id="ambientGlow" cx="50%" cy="42%" r="36%">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.45" />
+      <stop offset="65%" stop-color="#ffd166" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <filter id="badgeShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0b1922" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  
+  <rect x="32" y="24" width="448" height="448" rx="92" fill="url(#bgGrad)" filter="url(#badgeShadow)" />
+  <rect x="33.5" y="25.5" width="445" height="445" rx="90.5" fill="none" stroke="#4b8996" stroke-opacity="0.35" stroke-width="3" />
+
+  
+  <circle cx="256" cy="215" r="175" fill="url(#ambientGlow)" />
+
+  
+  <g stroke="#ffe08a" stroke-width="7" stroke-linecap="round">
+    
+    <line x1="256" y1="68" x2="256" y2="92" />
+    
+    <line x1="205" y1="82" x2="211" y2="97" />
+    
+    <line x1="150" y1="112" x2="168" y2="130" />
+    
+    <line x1="112" y1="204" x2="136" y2="204" />
+    
+    <line x1="126" y1="258" x2="145" y2="250" />
+    
+    <line x1="362" y1="112" x2="344" y2="130" />
+    
+    <line x1="400" y1="204" x2="376" y2="204" />
+    
+    <line x1="386" y1="258" x2="367" y2="250" />
+  </g>
+
+  
+  <circle cx="132" cy="158" r="3.5" fill="#ffe08a" />
+  <circle cx="380" cy="176" r="3.5" fill="#ffe08a" />
+
+  
+  <g fill="#ffe699">
+    
+    <path d="M304 76 Q304 86 314 86 Q304 86 304 96 Q304 86 294 86 Q304 86 304 76 Z" />
+    
+    <path d="M372 132 Q372 148 388 148 Q372 148 372 164 Q372 148 356 148 Q372 148 372 132 Z" />
+    
+    <path d="M150 282 Q150 294 162 294 Q150 294 150 306 Q150 294 138 294 Q150 294 150 282 Z" />
+  </g>
+
+  
+  <ellipse cx="256" cy="346" rx="86" ry="12" fill="#102530" opacity="0.55" />
+
+  
+  <path d="
+    M 206 124
+    C 206 112, 306 112, 306 124
+    L 346 218
+    C 354 238, 344 266, 318 272
+    L 194 272
+    C 168 266, 158 238, 166 218
+    Z" fill="url(#lampGrad)" stroke="#172d3a" stroke-width="7" stroke-linejoin="round" />
+
+  
+  <path d="M 210 138 C 228 131, 260 131, 276 135" fill="none" stroke="#fff6cc" stroke-width="6" stroke-linecap="round" opacity="0.85" />
+
+  
+  <g stroke="#fff8dc" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    
+    <circle cx="222" cy="176" r="5" />
+    <circle cx="290" cy="176" r="5" />
+    <line x1="227" y1="176" x2="285" y2="176" />
+
+    
+    <circle cx="226" cy="232" r="5" />
+    <circle cx="286" cy="232" r="5" />
+    <polyline points="230,236 244,250 244,270" />
+    <polyline points="282,236 268,250 268,270" />
+  </g>
+
+  
+  <text x="256" y="217" text-anchor="middle" font-family="&#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif" font-weight="800" font-size="38" letter-spacing="2" fill="#fff9e2">
+    HTTP
+  </text>
+
+  
+  <rect x="200" y="272" width="112" height="26" rx="13" fill="url(#baseGrad)" stroke="#172d3a" stroke-width="7" />
+  <line x1="216" y1="281" x2="254" y2="281" stroke="#a6e3df" stroke-width="4" stroke-linecap="round" opacity="0.7" />
+
+  
+  <rect x="180" y="298" width="152" height="42" rx="21" fill="url(#baseGrad)" stroke="#172d3a" stroke-width="7" />
+  <path d="M 198 312 Q 225 308 265 310" fill="none" stroke="#a6e3df" stroke-width="5" stroke-linecap="round" opacity="0.75" />
+
+  
+  <text x="256" y="416" text-anchor="middle" font-family="&#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif" font-size="50" letter-spacing="-0.5">
+    <tspan font-weight="800" fill="#ffffff">cuddly-</tspan><tspan font-weight="500" fill="#89cbc7">lamp</tspan>
+  </text>
+</svg>
