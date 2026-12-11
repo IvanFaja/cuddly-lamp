@@ -49,9 +49,16 @@ func TestBindValuesWithPlaceholders(t *testing.T) {
 	input := "say: {{k1}}"
 	want := "say: hello world !"
 	props := map[string]string{
-		"k1": "hello {{k2}} {{k3}}",
+		"k1": "hello {{k5}} {{k3}}",
 		"k2": "world",
 		"k3": "!",
+		"k5": "{{a1}}",
+		"a1": "{{a2}}",
+		"a2": "{{a3}}",
+		"a3": "{{a4}}",
+		"a4": "{{a5}}",
+		"a5": "{{a6}}",
+		"a6": "{{k2}}",
 	}
 
 	value, err := core.BindPlaceHolders(input, func(name string) (string, bool) {
@@ -60,6 +67,20 @@ func TestBindValuesWithPlaceholders(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, want, value)
+}
+
+func TestBindValuesWithCircularPlaceholders(t *testing.T) {
+	input := "say: {{k1}}"
+
+	props := map[string]string{
+		"k1": "{{k1}}",
+	}
+
+	_, err := core.BindPlaceHolders(input, func(name string) (string, bool) {
+		a, ok := props[name]
+		return a, ok
+	})
+	require.Error(t, err)
 }
 
 func buildDummyResponse(url string, method string, body []byte) ([]byte, error) {

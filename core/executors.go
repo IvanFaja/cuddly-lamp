@@ -119,6 +119,13 @@ func FindPlaceholders(input string) ([]Placeholder, error) {
 }
 
 func BindPlaceHolders(data string, values PropertiesSource) (string, error) {
+	return bindPlaceHoldersLoop(data, values, 0)
+}
+
+func bindPlaceHoldersLoop(data string, values PropertiesSource, loop int) (string, error) {
+	if loop > 200 {
+		return "", fmt.Errorf("circular property definition")
+	}
 	placeHolders, err := FindPlaceholders(data)
 	if err != nil {
 		return "", err
@@ -135,9 +142,11 @@ func BindPlaceHolders(data string, values PropertiesSource) (string, error) {
 			return "", fmt.Errorf("No value found for %s", p.Expr)
 		}
 		if strings.Contains(value, "{{") {
-			if unwrappedValue, err := BindPlaceHolders(value, values); err == nil {
-				value = unwrappedValue
+			unwrappedValue, err := bindPlaceHoldersLoop(value, values, loop+1)
+			if err != nil {
+				return "", err
 			}
+			value = unwrappedValue
 
 		}
 		b.WriteString(data[last_index:p.Start])
