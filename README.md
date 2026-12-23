@@ -22,18 +22,18 @@
 ### From Source (Go 1.23+)
 
 ```bash
-go install github.com/IvanFaja/cuddly-lamp@latest
+go install github.com/IvanFaja/cuddly-lamp/core@latest
 ```
 
 Or clone and build locally:
 
 ```bash
 git clone https://github.com/IvanFaja/cuddly-lamp.git
-cd cuddly-lamp
+cd cuddly-lamp/core
 go build -o cuddly-lamp .
 ```
 
-## 📖 Quick Start
+## Quick Start
 
 ### 1. Create an `.http` file
 
@@ -82,14 +82,14 @@ cuddly-lamp -files ./requests -headless
 * Exits with status **`0`** when all requests succeed (`2xx`).
 * Exits with status **`1`** if any request fails or returns an error status.
 
-## ⚙️ CLI Options
+## CLI Options
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
 | `-files` | `.` | Folder to recursively search for `.http` files |
 | `-headless` | `false` | Run all requests without UI and print a summary report |
 
-## 🔧 Configuration & Variables
+## Configuration & Variables
 
 You can inject variables into your `{{variable_name}}` placeholders from multiple sources. Values are resolved in the following priority order:
 
@@ -112,7 +112,7 @@ You can inject variables into your `{{variable_name}}` placeholders from multipl
 BASE_URL=https://staging.api.example.com cuddly-lamp -files ./requests -headless
 ```
 
-## ⌨️ TUI Keyboard Shortcuts
+## TUI Keyboard Shortcuts
 
 ### General & Navigation
 
@@ -138,6 +138,6 @@ BASE_URL=https://staging.api.example.com cuddly-lamp -files ./requests -headless
 | `←` / `h` / `PgUp` | Previous page |
 | `→` / `l` / `PgDn` | Next page |
 
-## 📄 License
+## License
 
 MIT

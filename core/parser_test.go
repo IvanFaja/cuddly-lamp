@@ -3,7 +3,7 @@ package core_test
 import (
 	"testing"
 
-	core "github.com/IvanFaja/cuddly-lamp"
+	"github.com/IvanFaja/cuddly-lamp/core"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	core "github.com/IvanFaja/cuddly-lamp"
+	"github.com/IvanFaja/cuddly-lamp/core"
 	"github.com/stretchr/testify/require"
 )
 

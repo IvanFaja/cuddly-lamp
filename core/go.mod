@@ -1,4 +1,4 @@
-module github.com/IvanFaja/cuddly-lamp
+module github.com/IvanFaja/cuddly-lamp/core
 
 go 1.27.1
 
