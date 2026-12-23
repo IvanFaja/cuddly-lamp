@@ -12,8 +12,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	core "github.com/IvanFaja/cuddly-lamp"
-	"github.com/IvanFaja/cuddly-lamp/view"
+	"github.com/IvanFaja/cuddly-lamp/core"
+	"github.com/IvanFaja/cuddly-lamp/core/view"
 	"github.com/knadh/koanf/parsers/json"
 	"github.com/knadh/koanf/providers/env/v2"
 	"github.com/knadh/koanf/providers/file"

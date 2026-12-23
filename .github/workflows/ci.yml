@@ -63,7 +63,7 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags="-s -w" -o "dist/cuddly-lamp-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" ./core/
+          go build -trimpath -ldflags="-s -w" -o "dist/cuddly-lamp-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" ./core/cmd/main.go
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
